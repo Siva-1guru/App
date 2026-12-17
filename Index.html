@@ -1,73 +1,108 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<html lang='en'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
+<meta name='apple-mobile-web-app-capable' content='yes'>
+<meta name='apple-mobile-web-app-title' content='Pause'>
+<meta name='theme-color' content='#0b1020'>
 <title>Pause</title>
 <style>
-body{margin:0;font-family:-apple-system,sans-serif;background:#10151f;color:#fff;padding:20px;max-width:480px;margin:auto}
-h1{font-size:24px}.card{background:#1b2333;border-radius:16px;padding:18px;margin:14px 0}
-button{width:100%;padding:16px;margin:6px 0;border:0;border-radius:12px;font-size:17px;background:#3b82f6;color:#fff}
-button.alt{background:#2b3548}button.bad{background:#ef4444}
-.big{font-size:44px;font-weight:700}.bar{height:10px;background:#ef4444;border-radius:5px;margin-top:4px}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,sans-serif;background:linear-gradient(160deg,#0b1020,#1a2240);color:#fff;min-height:100vh;padding:env(safe-area-inset-top) 18px 40px;max-width:480px;margin:auto}
+h1{font-size:28px;margin:22px 0 4px}h2{margin:0 0 10px}
+.sub{color:#8fa0c8;margin:0 0 16px}
+.card{background:rgba(255,255,255,.07);border-radius:20px;padding:18px;margin:14px 0}
+button{width:100%;padding:17px;margin:6px 0;border:0;border-radius:14px;font-size:17px;font-weight:600;background:#4f8cff;color:#fff}
+button.alt{background:rgba(255,255,255,.12)}button.bad{background:#ff5a5f}button.good{background:#22c55e}
+.big{font-size:52px;font-weight:800;text-align:center}
+.row{display:flex;justify-content:space-around;text-align:center}
+.row .big{font-size:34px}.lab{color:#8fa0c8;font-size:13px}
+.r{margin:7px 0;font-size:13px;color:#8fa0c8}
+.b{height:9px;border-radius:5px;margin-top:3px}
 .hide{display:none}
+#msg{text-align:center;color:#ffd166;min-height:24px}
 </style></head><body>
-<h1>Pause</h1>
-<div id="home">
-<div class="card"><div>Wasted today</div><div class="big" id="today">0 min</div>
-<div id="week"></div></div>
-<button onclick="startAsk()">I just picked up my phone</button>
-<button class="alt" onclick="askPerm()">Enable notifications</button>
+<h1>Pause</h1><p class='sub'>Use your phone on purpose.</p>
+<div id='home'>
+<div class='card'><div class='row'>
+<div><div class='big' id='w'>0</div><div class='lab'>wasted today (min)</div></div>
+<div><div class='big' id='f'>0</div><div class='lab'>focused today (min)</div></div></div></div>
+<div class='card'><div class='lab'>Last 7 days</div><div id='week'></div>
+<div class='lab'>Red = wasted, green = focused</div></div>
+<button onclick='startAsk()'>I just picked up my phone</button>
+<button class='good' onclick='begin("focus")'>Start a focus timer</button>
+<button class='alt' onclick='askPerm()'>Enable notifications</button>
 </div>
-<div id="ask" class="hide card"><h2>Why are you here?</h2>
-<button onclick="useful()">Something useful</button>
-<button class="alt" onclick="pause('scroll')">Reels or scrolling</button>
-<button class="alt" onclick="pause('bored')">Just bored</button></div>
-<div id="pause" class="hide card"><h2>Stop. Breathe.</h2>
-<div class="big" id="count">10</div>
-<p id="stat"></p>
-<div id="ideas"></div>
-<button id="leave" class="hide" onclick="goHome()">I'll do something else</button>
-<button id="still" class="hide bad" onclick="startTimer()">I still want to scroll</button></div>
-<div id="timer" class="hide card"><h2>Scrolling...</h2>
-<div class="big" id="clock">0:00</div>
-<p id="msg">Every minute you are not getting back.</p>
-<button onclick="stopTimer()">I'm done</button></div>
+<div id='ask' class='hide card'><h2>Why are you here?</h2>
+<button class='good' onclick='begin("focus")'>Something useful</button>
+<button class='alt' onclick='pause()'>Reels or scrolling</button>
+<button class='alt' onclick='pause()'>Just bored</button>
+<button class='alt' onclick='home()'>Actually, never mind</button></div>
+<div id='pause' class='hide card'><h2>Stop. Breathe.</h2>
+<div class='big' id='count'>10</div>
+<p id='stat' class='sub'></p><div id='ideas'></div>
+<button id='leave' class='hide good' onclick='home()'>I'll do something else</button>
+<button id='still' class='hide bad' onclick='begin("waste")'>I still want to scroll</button></div>
+<div id='timer' class='hide card'><h2 id='tt'></h2>
+<div class='big' id='clock'>0:00</div><p id='msg'></p>
+<button id='endb' onclick='end()'>I'm done</button></div>
 <script>
-const $=id=>document.getElementById(id);
-const KEY='pause-log';
-const ideas=['Drink a glass of water','Walk for 5 minutes','Read 2 pages of a book','Learn one new thing for 10 minutes','Message a friend or family','Write 3 lines of your goal'];
-let log=JSON.parse(localStorage.getItem(KEY)||'{}'),t0=0,tick=null,cd=null;
-const day=(d=new Date())=>d.toISOString().slice(0,10);
+const $=i=>document.getElementById(i);
+const K='pause2';
+let S=JSON.parse(localStorage.getItem(K))||{log:{},active:null};
+let tick=null,cd=null;
+const save=()=>localStorage.setItem(K,JSON.stringify(S));
+const pad=n=>String(n).padStart(2,'0');
+const day=d=>{d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const get=(d,t)=>((S.log[d]||{})[t]||0);
+const add=(t,s)=>{const d=day();S.log[d]=S.log[d]||{};S.log[d][t]=(S.log[d][t]||0)+s;save()};
+const mins=s=>Math.round(s/60);
+const ideas=['Drink a glass of water','Walk for 5 minutes','Read 2 pages of a book','Learn one new thing for 10 minutes','Message someone you love','Write 3 lines about your goal','Stretch for 2 minutes'];
 function show(id){['home','ask','pause','timer'].forEach(x=>$(x).classList.add('hide'));$(id).classList.remove('hide')}
+function home(){clearInterval(cd);show('home');render()}
 function render(){
- const m=Math.round((log[day()]||0)/60);
- $('today').textContent=m+' min';
- let h='';
- for(let i=6;i>=0;i--){const d=new Date(Date.now()-i*864e5);
-  const mm=Math.round((log[day(d)]||0)/60);
-  h+='<div>'+d.toDateString().slice(0,3)+' '+mm+' min<div class="bar" style="width:'+Math.min(mm,100)+'%"></div></div>'}
- $('week').innerHTML=h}
-function goHome(){clearInterval(cd);show('home');render()}
+ $('w').textContent=mins(get(day(),'waste'));
+ $('f').textContent=mins(get(day(),'focus'));
+ let max=30,days=[];
+ for(let i=6;i>=0;i--){const d=new Date(Date.now()-i*864e5);const k=day(d);
+  const w=mins(get(k,'waste')),f=mins(get(k,'focus'));max=Math.max(max,w,f);days.push([d,w,f])}
+ $('week').innerHTML=days.map(x=>
+  '<div class="r">'+x[0].toDateString().slice(0,3)+' - '+x[1]+' / '+x[2]+' min'+
+  '<div class="b" style="background:#ff5a5f;width:'+(x[1]/max*100)+'%"></div>'+
+  '<div class="b" style="background:#22c55e;width:'+(x[2]/max*100)+'%"></div></div>').join('')}
 function startAsk(){show('ask');buzz()}
-function useful(){goHome()}
 function pause(){
  show('pause');$('leave').classList.add('hide');$('still').classList.add('hide');
- const m=Math.round((log[day()]||0)/60);
- $('stat').textContent='You already wasted '+m+' minutes today. Is this worth more?';
- $('ideas').innerHTML=ideas.sort(()=>Math.random()-.5).slice(0,3).map(i=>'<div class="card">'+i+'</div>').join('');
- let n=10;$('count').textContent=n;
+ $('stat').textContent='You already wasted '+mins(get(day(),'waste'))+' minutes today. Is this worth more?';
+ $('ideas').innerHTML=ideas.slice().sort(()=>Math.random()-.5).slice(0,3).map(i=>'<div class="card">'+i+'</div>').join('');
+ let n=10;$('count').textContent=n;clearInterval(cd);
  cd=setInterval(()=>{n--;$('count').textContent=n;
   if(n<=0){clearInterval(cd);$('count').textContent='';$('leave').classList.remove('hide');$('still').classList.remove('hide')}},1000)}
-function startTimer(){show('timer');t0=Date.now();
- tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);
-  $('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-  if(s>0&&s%300===0){notify('You have been scrolling '+s/60+' minutes. Stop now?');buzz()}},1000)}
-function stopTimer(){clearInterval(tick);
- const s=Math.floor((Date.now()-t0)/1000);
- log[day()]=(log[day()]||0)+s;localStorage.setItem(KEY,JSON.stringify(log));
- alert('You wasted '+Math.round(s/60)+' min. Today total: '+Math.round(log[day()]/60)+' min.');goHome()}
+function begin(type){S.active={type:type,start:Date.now(),warned:0};save();run()}
+function run(){
+ const a=S.active;if(!a)return;
+ $('tt').textContent=a.type=='waste'?'Scrolling...':'Focus time';
+ $('msg').textContent=a.type=='waste'?'Every minute here is gone for good.':'Stay with it. You are doing well.';
+ show('timer');clearInterval(tick);tick=setInterval(upd,1000);upd()}
+function upd(){
+ const a=S.active;if(!a)return;
+ const s=Math.floor((Date.now()-a.start)/1000);
+ $('clock').textContent=Math.floor(s/60)+':'+pad(s%60);
+ if(a.type=='waste'){const m=Math.floor(s/300);
+  if(m>a.warned){a.warned=m;save();warn('You have been scrolling '+m*5+' minutes. Stop now?')}}}
+function end(){
+ const a=S.active;if(!a)return;
+ const s=Math.floor((Date.now()-a.start)/1000);
+ add(a.type,s);S.active=null;save();clearInterval(tick);
+ if(a.type=='waste')alert('You wasted '+mins(s)+' min. Today total: '+mins(get(day(),'waste'))+' min.');
+ else alert('Great! '+mins(s)+' min focused. Today total: '+mins(get(day(),'focus'))+' min.');
+ home()}
+function warn(t){buzz();$('msg').textContent=t;
+ if('Notification' in window&&Notification.permission=='granted')new Notification('Pause',{body:t})}
 function buzz(){if(navigator.vibrate)navigator.vibrate(200)}
 function askPerm(){if('Notification' in window)Notification.requestPermission()}
-function notify(t){if('Notification' in window&&Notification.permission==='granted')new Notification('Pause',{body:t});$('msg').textContent=t}
-render();
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&S.active){run();
+  const s=Math.floor((Date.now()-S.active.start)/1000);
+  $('msg').textContent='Welcome back. Timer kept running: '+mins(s)+' min so far.'}});
+if(S.active)run();else home();
 </script></body></html>
