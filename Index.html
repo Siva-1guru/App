@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1020">
+<html lang='en'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
+<meta name='theme-color' content='#0b1020'>
+<meta name='apple-mobile-web-app-capable' content='yes'>
 <title>Pause</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -13,15 +14,16 @@ h1{font-size:30px;margin:10px 0 2px}h2{margin:0 0 10px}
 .card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:18px;margin:14px 0;animation:in .3s ease}
 @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 button{width:100%;padding:16px;margin:6px 0;border:0;border-radius:14px;font-size:17px;font-weight:600;background:var(--blue);color:#fff;cursor:pointer;transition:transform .1s}
-button:active{transform:scale(.97)}button.alt{background:rgba(255,255,255,.12)}button.bad{background:var(--red)}button.good{background:var(--grn)}
+button:active{transform:scale(.97)}button:focus-visible,input:focus-visible{outline:3px solid var(--yel)}
+button.alt{background:rgba(255,255,255,.12)}button.bad{background:var(--red)}button.good{background:var(--grn)}
 input{width:100%;padding:12px;border-radius:10px;border:0;font-size:16px;margin:4px 0 10px}
 .big{font-size:54px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
 .row{display:flex;justify-content:space-around;text-align:center}.row .big{font-size:34px}
 .lab{color:var(--mut);font-size:13px}
 .bar{height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px}
 .bar>div{height:100%;transition:width .5s,background .5s}
-.chart{display:flex;align-items:flex-end;justify-content:space-between;height:110px;gap:6px;margin-top:10px}
-.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mut)}
+.chart{display:flex;justify-content:space-between;height:130px;gap:6px;margin-top:10px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:11px;color:var(--mut)}
 .pair{display:flex;align-items:flex-end;gap:2px;height:90px;width:100%}
 .pair i{flex:1;border-radius:4px 4px 0 0;min-height:2px;transition:height .5s}
 .orb{width:130px;height:130px;border-radius:50%;margin:10px auto;background:radial-gradient(circle,#4f8cff,#1a2a6c);animation:br 8s ease-in-out infinite}
@@ -30,22 +32,24 @@ input{width:100%;padding:12px;border-radius:10px;border:0;font-size:16px;margin:
 .goal{color:var(--yel);text-align:center;font-weight:600;margin-bottom:8px}
 .hrow{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px}
 .err{background:var(--red);padding:10px;border-radius:12px;margin:10px 0;font-size:14px}
+.note{background:rgba(79,140,255,.18);padding:10px;border-radius:12px;margin:10px 0;font-size:14px}
+.pass{color:var(--grn)}.fail{color:var(--red)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<div id="root"></div>
-<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-<script type="text/babel">
+<div id='root'></div>
+<script src='https://unpkg.com/react@18/umd/react.production.min.js'></script>
+<script src='https://unpkg.com/react-dom@18/umd/react-dom.production.min.js'></script>
+<script src='https://unpkg.com/@babel/standalone/babel.min.js'></script>
+<script type='text/babel'>
 const {useState,useEffect,useRef,useMemo}=React;
 
 /* ---------- Database: IndexedDB ---------- */
 const DB=(()=>{
   let p;
   const open=()=>p||(p=new Promise((res,rej)=>{
-    const r=indexedDB.open('pause4',1);
+    const r=indexedDB.open('pause5',1);
     r.onupgradeneeded=()=>{const d=r.result;
-      d.createObjectStore('sessions',{keyPath:'id',autoIncrement:true}).createIndex('day','day');
+      d.createObjectStore('sessions',{keyPath:'id',autoIncrement:true});
       d.createObjectStore('kv')};
     r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
   const tx=async(s,m,f)=>{const d=await open();
@@ -54,6 +58,7 @@ const DB=(()=>{
   return{
     add:x=>tx('sessions','readwrite',s=>s.add(x)),
     put:x=>tx('sessions','readwrite',s=>s.put(x)),
+    del:id=>tx('sessions','readwrite',s=>s.delete(id)),
     all:()=>tx('sessions','readonly',s=>s.getAll()),
     wipe:async()=>{await tx('sessions','readwrite',s=>s.clear());await tx('kv','readwrite',s=>s.clear())},
     get:k=>tx('kv','readonly',s=>s.get(k)),
@@ -67,8 +72,55 @@ const dayKey=d=>{d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+
 const daysAgo=i=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-i);return d};
 const mins=s=>Math.round(s/60);
 const fmt=s=>Math.floor(s/60)+':'+pad(s%60);
+const calcStreak=(by,first,limit)=>{let n=0;
+  for(let i=0;i<365;i++){const d=dayKey(daysAgo(i));if(d<first)break;if(mins((by[d]||{}).waste||0)>limit)break;n++}return n};
 const IDEAS=['Drink a glass of water','Walk for 5 minutes','Read 2 pages of a book','Learn one new thing for 10 minutes','Message someone you love','Write 3 lines about your goal','Stretch for 2 minutes','Do 10 pushups','Call a friend'];
 const DEF={goal:'',limit:30,warn:5,focus:25};
+const ICON='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#4f8cff'/><circle cx='32' cy='32' r='14' fill='#fff'/></svg>`);
+
+/* ---------- Installable app: manifest made in code ---------- */
+(()=>{const m={name:'Pause',short_name:'Pause',display:'standalone',background_color:'#0b1020',theme_color:'#0b1020',start_url:location.href.split('#')[0],icons:[{src:ICON,sizes:'any',type:'image/svg+xml'}]};
+  const l=document.createElement('link');l.rel='manifest';
+  l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));document.head.appendChild(l)})();
+
+/* ---------- Notifications, sound, service worker ---------- */
+let SWREG=null;
+async function regSW(){
+  if(!('serviceWorker' in navigator)||!/^https?:/.test(location.protocol))return null;
+  try{SWREG=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;return SWREG}catch(e){return null}}
+async function ping(title,body,opt){
+  opt=opt||{};
+  const o={body,tag:opt.tag||'pause',renotify:true,vibrate:[200,100,200],icon:ICON,badge:ICON,requireInteraction:!!opt.sticky,actions:opt.actions||[]};
+  try{if(!('Notification' in window)||Notification.permission!=='granted')return false;
+    if(SWREG){await SWREG.showNotification(title,o);return true}
+    new Notification(title,o);return true}catch(e){return false}}
+async function schedule(ts,title,body,tag){
+  if(!SWREG||typeof TimestampTrigger==='undefined')return false;
+  try{await SWREG.showNotification(title,{body,tag,icon:ICON,showTrigger:new TimestampTrigger(ts)});return true}catch(e){return false}}
+async function unschedule(tags){
+  if(!SWREG)return;
+  try{for(const t of tags){const l=await SWREG.getNotifications({tag:t,includeTriggered:true});l.forEach(n=>n.close())}}catch(e){}}
+let AC;
+const unlock=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
+const beep=()=>{try{if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);o.frequency.value=660;g.gain.value=.15;o.start();o.stop(AC.currentTime+.25)}catch(e){}};
+const TAGS=['focus-end','limit','warn1','warn2','warn3','warn4','warn5','warn6'];
+
+async function selfTest(){
+  const r=[];const t=(n,c)=>r.push({n,ok:!!c});
+  t('pad',pad(5)==='05');t('fmt',fmt(125)==='2:05');t('mins',mins(90)===2);
+  t('dayKey',dayKey(new Date(2026,0,5))==='2026-01-05');
+  t('daysAgo',dayKey(daysAgo(1))!==dayKey());
+  const f=dayKey(daysAgo(2));
+  t('streak empty',calcStreak({},f,30)===3);
+  t('streak broken',calcStreak({[dayKey(daysAgo(1))]:{waste:31*60}},f,30)===1);
+  try{const id=await DB.add({day:'test',type:'focus',secs:1,ts:0});
+    t('db write',(await DB.all()).some(x=>x.id===id));
+    await DB.del(id);t('db delete',!(await DB.all()).some(x=>x.id===id))}
+  catch(e){t('db works',false)}
+  t('notifications supported','Notification' in window);
+  t('service worker active',!!SWREG);
+  t('scheduled alerts supported',typeof TimestampTrigger!=='undefined');
+  return r}
 
 function App(){
   const [ready,setReady]=useState(false);
@@ -85,17 +137,29 @@ function App(){
   const [msg,setMsg]=useState('');
   const [ideas,setIdeas]=useState([]);
   const [askReset,setAskReset]=useState(false);
-  const warned=useRef(0),done=useRef(false),lock=useRef(null);
+  const [perm,setPerm]=useState('Notification' in window?Notification.permission:'unsupported');
+  const [swOk,setSwOk]=useState(false);
+  const [inst,setInst]=useState(null);
+  const [tests,setTests]=useState(null);
+  const warned=useRef(0),done=useRef(false),limHit=useRef(false),lock=useRef(null),endRef=useRef(null);
+  const standalone=window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
 
   /* load */
   useEffect(()=>{(async()=>{
     try{
+      if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
       const s=await DB.get('settings');if(s){setS(s);setDraft(s)}
       let f=await DB.get('first');if(!f){f=dayKey();await DB.set('first',f)}setFirst(f);
       setRows(await DB.all());
       const a=await DB.get('active');if(a){setAct(a);setView('timer')}
     }catch(e){setErr('Storage is unavailable (private mode?). Data will not be saved.')}
-    setReady(true)})()},[]);
+    setSwOk(!!(await regSW()));
+    setReady(true)})();
+    const h=e=>{e.preventDefault();setInst(e)};
+    window.addEventListener('beforeinstallprompt',h);
+    if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='end'&&endRef.current)endRef.current()});
+    return()=>window.removeEventListener('beforeinstallprompt',h)},[]);
 
   /* stats */
   const byDay=useMemo(()=>{const m={};rows.forEach(r=>{const o=m[r.day]||(m[r.day]={waste:0,focus:0});o[r.type]+=r.secs});return m},[rows]);
@@ -103,48 +167,58 @@ function App(){
   const today=dayKey();
   const w=mins(get(today,'waste')),f=mins(get(today,'focus'));
   const pct=Math.min(100,w/S.limit*100);
-  const streak=useMemo(()=>{let n=0;
-    for(let i=0;i<365;i++){const d=dayKey(daysAgo(i));if(d<first)break;if(mins(get(d,'waste'))>S.limit)break;n++}
-    return n},[byDay,S.limit,first]);
+  const streak=useMemo(()=>calcStreak(byDay,first,S.limit),[byDay,S.limit,first]);
   const week=useMemo(()=>{const a=[];for(let i=6;i>=0;i--){const d=daysAgo(i),k=dayKey(d);
     a.push({n:d.toDateString().slice(0,3),w:mins(get(k,'waste')),f:mins(get(k,'focus'))})}return a},[byDay]);
   const mx=Math.max(30,...week.map(x=>Math.max(x.w,x.f)));
   const moods=useMemo(()=>{const m={Good:0,Okay:0,Regret:0};rows.forEach(r=>{if(r.mood)m[r.mood]++});return m},[rows]);
 
-  /* timer */
-  const notify=t=>{setMsg(t);if(navigator.vibrate)navigator.vibrate([200,100,200]);
-    if('Notification' in window&&Notification.permission==='granted'){try{new Notification('Pause',{body:t})}catch(e){}}};
+  /* alerts: in page when open, system notification when hidden */
+  const notify=(t,tag)=>{setMsg(t);beep();if(navigator.vibrate)navigator.vibrate([200,100,200]);
+    if(document.hidden)ping('Pause',t,{tag,actions:[{action:'stop',title:'I am done'}]})};
   useEffect(()=>{if(!act)return;
     const tick=()=>{const t=Date.now();setNow(t);const s=Math.floor((t-act.start)/1000);
       if(act.type==='waste'){const n=Math.floor(s/(S.warn*60));
-        if(n>warned.current){warned.current=n;notify('Scrolling '+mins(s)+' min. Today '+(w+mins(s))+' of '+S.limit+'. Stop now?'+(S.goal?' Goal: '+S.goal:''))}}
-      else if(!done.current&&s>=S.focus*60){done.current=true;notify('Focus goal reached! You can stop now.')}};
+        if(n>warned.current){warned.current=n;notify('Scrolling '+mins(s)+' min. Today '+(w+mins(s))+' of '+S.limit+'. Stop now?'+(S.goal?' Goal: '+S.goal:''),'warn'+Math.min(n,6))}
+        if(!limHit.current&&w+mins(s)>=S.limit){limHit.current=true;notify('Daily limit of '+S.limit+' min reached. Put the phone down.','limit')}}
+      else if(!done.current&&s>=S.focus*60){done.current=true;notify('Focus goal reached! You can stop now.','focus-end')}};
     tick();const id=setInterval(tick,1000);
-    const vis=()=>{if(!document.hidden)tick()};document.addEventListener('visibilitychange',vis);
-    return()=>{clearInterval(id);document.removeEventListener('visibilitychange',vis)}},[act,S.warn,S.focus,w]);
+    const vis=()=>{if(!document.hidden){tick();if(act.type==='waste')setMsg('Welcome back. Scrolling for '+mins((Date.now()-act.start)/1000)+' min so far.')}};
+    document.addEventListener('visibilitychange',vis);
+    return()=>{clearInterval(id);document.removeEventListener('visibilitychange',vis)}},[act,S.warn,S.focus,S.limit,w]);
   useEffect(()=>{if(act&&!msg)setMsg(act.type==='waste'?'Every minute here is gone for good.':'Stay with it. You are doing well.')},[act]);
+  useEffect(()=>{const s=act?Math.floor((now-act.start)/1000):0;document.title=act?fmt(s)+' - Pause':'Pause'},[act,now]);
 
   const relLock=()=>{try{lock.current&&lock.current.release()}catch(e){}lock.current=null};
   const begin=async type=>{
-    const a={type,start:Date.now()};warned.current=0;done.current=false;setMsg('');
+    unlock();
+    const a={type,start:Date.now()};warned.current=0;done.current=false;limHit.current=false;setMsg('');
     setAct(a);setView('timer');try{await DB.set('active',a)}catch(e){}
-    if(type==='focus'&&navigator.wakeLock){try{lock.current=await navigator.wakeLock.request('screen')}catch(e){}}};
+    if(navigator.wakeLock){try{lock.current=await navigator.wakeLock.request('screen')}catch(e){}}
+    if(perm==='granted'){
+      if(type==='focus')schedule(a.start+S.focus*60000,'Focus complete','Nice work. You can stop now.','focus-end');
+      else{for(let k=1;k<=6;k++)schedule(a.start+k*S.warn*60000,'Still scrolling?',k*S.warn+' min gone. Stop now?','warn'+k);
+        const left=(S.limit-w)*60000;if(left>0)schedule(a.start+left,'Daily limit reached','Put the phone down.','limit')}}};
   const end=async()=>{
+    if(!act)return;
     const secs=Math.floor((Date.now()-act.start)/1000);
-    const row={day:dayKey(),type:act.type,secs,ts:Date.now(),mood:null};
+    const row={day:dayKey(new Date(act.start)),type:act.type,secs,ts:Date.now(),mood:null};
     try{row.id=await DB.add(row);await DB.set('active',null)}catch(e){row.id=Date.now()}
+    unschedule(TAGS);
     setRows(r=>[...r,row]);setLast(row);setAct(null);relLock();setMsg('');setView('mood')};
+  endRef.current=end;
   const setMood=m=>{const r={...last,mood:m};try{DB.put(r)}catch(e){}
     setRows(rs=>rs.map(x=>x.id===r.id?r:x));setView('home')};
 
   /* pause screen */
   const startPause=()=>{setIdeas(IDEAS.slice().sort(()=>Math.random()-.5).slice(0,3));setCnt(10);setView('pause');if(navigator.vibrate)navigator.vibrate([200,100,200])};
-  useEffect(()=>{if(view!=='pause')return;if(cnt<=0)return;const id=setTimeout(()=>setCnt(c=>c-1),1000);return()=>clearTimeout(id)},[view,cnt]);
+  useEffect(()=>{if(view!=='pause'||cnt<=0)return;const id=setTimeout(()=>setCnt(c=>c-1),1000);return()=>clearTimeout(id)},[view,cnt]);
 
-  /* settings, data */
+  /* settings, data, notifications */
   const saveSet=async()=>{const s={goal:draft.goal,limit:+draft.limit||30,warn:+draft.warn||5,focus:+draft.focus||25};
     setS(s);try{await DB.set('settings',s)}catch(e){}setView('home')};
-  const doReset=async()=>{try{await DB.wipe()}catch(e){}setRows([]);setS(DEF);setDraft(DEF);setFirst(dayKey());try{await DB.set('first',dayKey())}catch(e){}setAskReset(false);setView('home')};
+  const doReset=async()=>{try{await DB.wipe();await DB.set('first',dayKey())}catch(e){}
+    setRows([]);setS(DEF);setDraft(DEF);setFirst(dayKey());setAskReset(false);setView('home')};
   const exportData=()=>{const b=new Blob([JSON.stringify({settings:S,first,rows},null,2)],{type:'application/json'});
     const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pause-backup.json';a.click()};
   const importData=e=>{const fl=e.target.files[0];if(!fl)return;const r=new FileReader();
@@ -153,83 +227,95 @@ function App(){
       await DB.set('settings',d.settings);await DB.set('first',d.first);
       setS(d.settings);setDraft(d.settings);setFirst(d.first);setRows(await DB.all());setView('home')}
       catch(er){setErr('Import failed: bad file.')}};r.readAsText(fl)};
-  const askPerm=()=>{if('Notification' in window)Notification.requestPermission().then(p=>setMsg(p==='granted'?'Notifications on.':'Notifications blocked.'))};
+  const askPerm=async()=>{if(!('Notification' in window))return;
+    const p=await Notification.requestPermission();setPerm(p);
+    if(p==='granted')ping('Pause','Notifications are on.',{tag:'test'})};
+  const install=async()=>{if(!inst)return;inst.prompt();await inst.userChoice;setInst(null)};
 
-  if(!ready)return <p className="sub">Loading...</p>;
+  if(!ready)return <p className='sub'>Loading...</p>;
   const secs=act?Math.max(0,Math.floor((now-act.start)/1000)):0;
   const hist=rows.slice().sort((a,b)=>b.ts-a.ts).slice(0,30);
 
   return(<div>
-    <h1>Pause</h1><p className="sub">Use your phone on purpose.</p>
-    {err&&<div className="err" onClick={()=>setErr('')}>{err}</div>}
+    <h1>Pause</h1><p className='sub'>Use your phone on purpose.</p>
+    {err&&<div className='err' onClick={()=>setErr('')}>{err}</div>}
 
     {view==='home'&&<div>
-      <div className="card">
-        {S.goal&&<div className="goal">Goal: {S.goal}</div>}
-        <div className="row">
-          <div><div className="big">{w}</div><div className="lab">wasted today (min)</div></div>
-          <div><div className="big">{f}</div><div className="lab">focused today (min)</div></div>
-          <div><div className="big">{streak}</div><div className="lab">day streak</div></div>
+      {perm==='default'&&<div className='note'>Turn on notifications so Pause can warn you in other apps. <button className='alt' onClick={askPerm}>Enable notifications</button></div>}
+      {perm==='denied'&&<div className='err'>Notifications are blocked. Allow them in your browser site settings.</div>}
+      {isIOS&&!standalone&&<div className='note'>On iPhone: tap Share, then Add to Home Screen. Notifications work only from the home screen app.</div>}
+      {inst&&<button className='alt' onClick={install}>Install Pause on this phone</button>}
+      <div className='card'>
+        {S.goal&&<div className='goal'>Goal: {S.goal}</div>}
+        <div className='row'>
+          <div><div className='big'>{w}</div><div className='lab'>wasted today (min)</div></div>
+          <div><div className='big'>{f}</div><div className='lab'>focused today (min)</div></div>
+          <div><div className='big'>{streak}</div><div className='lab'>day streak</div></div>
         </div>
-        <div className="lab" style={{marginTop:12}}>Daily limit: {S.limit} min</div>
-        <div className="bar"><div style={{width:pct+'%',background:pct>=100?'#ff5a5f':pct>=70?'#ffd166':'#22c55e'}}/></div>
+        <div className='lab' style={{marginTop:12}}>Daily limit: {S.limit} min</div>
+        <div className='bar'><div style={{width:pct+'%',background:pct>=100?'#ff5a5f':pct>=70?'#ffd166':'#22c55e'}}/></div>
       </div>
-      <div className="card"><div className="lab">Last 7 days (red wasted, green focused, minutes)</div>
-        <div className="chart">{week.map((x,i)=><div className="col" key={i}>
-          <div className="pair"><i style={{height:x.w/mx*100+'%',background:'#ff5a5f'}}/><i style={{height:x.f/mx*100+'%',background:'#22c55e'}}/></div>
+      <div className='card'><div className='lab'>Last 7 days (red wasted, green focused, minutes)</div>
+        <div className='chart'>{week.map((x,i)=><div className='col' key={i}>
+          <div className='pair'><i style={{height:x.w/mx*100+'%',background:'#ff5a5f'}}/><i style={{height:x.f/mx*100+'%',background:'#22c55e'}}/></div>
           <div>{x.n}</div><div>{x.w}/{x.f}</div></div>)}</div>
-        <div className="lab" style={{marginTop:10}}>After sessions you felt: Good {moods.Good}, Okay {moods.Okay}, Regret {moods.Regret}</div>
+        <div className='lab' style={{marginTop:10}}>After sessions you felt: Good {moods.Good}, Okay {moods.Okay}, Regret {moods.Regret}</div>
       </div>
       <button onClick={()=>setView('ask')}>I just picked up my phone</button>
-      <button className="good" onClick={()=>begin('focus')}>Start a focus timer ({S.focus} min)</button>
-      <button className="alt" onClick={()=>setView('history')}>History</button>
-      <button className="alt" onClick={()=>{setDraft(S);setView('set')}}>Settings</button>
+      <button className='good' onClick={()=>begin('focus')}>Start a focus timer ({S.focus} min)</button>
+      <button className='alt' onClick={()=>setView('history')}>History</button>
+      <button className='alt' onClick={()=>{setDraft(S);setView('set')}}>Settings</button>
     </div>}
 
-    {view==='ask'&&<div className="card"><h2>Why are you here?</h2>
-      <button className="good" onClick={()=>begin('focus')}>Something useful</button>
-      <button className="alt" onClick={startPause}>Reels or scrolling</button>
-      <button className="alt" onClick={startPause}>Just bored</button>
-      <button className="alt" onClick={()=>setView('home')}>Actually, never mind</button></div>}
+    {view==='ask'&&<div className='card'><h2>Why are you here?</h2>
+      <button className='good' onClick={()=>begin('focus')}>Something useful</button>
+      <button className='alt' onClick={startPause}>Reels or scrolling</button>
+      <button className='alt' onClick={startPause}>Just bored</button>
+      <button className='alt' onClick={()=>setView('home')}>Actually, never mind</button></div>}
 
-    {view==='pause'&&<div className="card"><h2>Stop. Breathe.</h2>
-      <div className="orb"/>
-      <div className="big">{cnt>0?cnt:''}</div>
-      <p className="sub" style={{textAlign:'center'}}>You already wasted {w} minutes today. {S.goal?'Your goal: '+S.goal:'Is this worth more?'}</p>
-      {ideas.map(i=><div className="card" key={i}>{i}</div>)}
-      {cnt<=0&&<div><button className="good" onClick={()=>setView('home')}>I will do something else</button>
-        <button className="bad" onClick={()=>begin('waste')}>I still want to scroll</button></div>}
+    {view==='pause'&&<div className='card'><h2>Stop. Breathe.</h2>
+      <div className='orb'/>
+      <div className='big' aria-live='polite'>{cnt>0?cnt:''}</div>
+      <p className='sub' style={{textAlign:'center'}}>You already wasted {w} minutes today. {S.goal?'Your goal: '+S.goal:'Is this worth more?'}</p>
+      {ideas.map(i=><div className='card' key={i}>{i}</div>)}
+      {cnt<=0&&<div><button className='good' onClick={()=>setView('home')}>I will do something else</button>
+        <button className='bad' onClick={()=>begin('waste')}>I still want to scroll</button></div>}
     </div>}
 
-    {view==='timer'&&act&&<div className="card"><h2>{act.type==='waste'?'Scrolling...':'Focus time'}</h2>
-      <div className="big">{fmt(secs)}</div>
-      {act.type==='focus'&&<div className="bar"><div style={{width:Math.min(100,secs/(S.focus*60)*100)+'%',background:'#22c55e'}}/></div>}
-      <p className="msg">{msg}</p>
+    {view==='timer'&&act&&<div className='card'><h2>{act.type==='waste'?'Scrolling...':'Focus time'}</h2>
+      <div className='big'>{fmt(secs)}</div>
+      {act.type==='focus'&&<div className='bar'><div style={{width:Math.min(100,secs/(S.focus*60)*100)+'%',background:'#22c55e'}}/></div>}
+      <p className='msg' aria-live='polite'>{msg}</p>
       <button className={act.type==='waste'?'bad':''} onClick={end}>I am done</button></div>}
 
-    {view==='mood'&&last&&<div className="card"><h2>{last.type==='waste'?'You wasted '+mins(last.secs)+' min. Today: '+w+' min.':'Great! '+mins(last.secs)+' min focused. Today: '+f+' min.'}</h2>
-      <p className="sub">How do you feel now?</p>
-      <button className="good" onClick={()=>setMood('Good')}>Good</button>
-      <button className="alt" onClick={()=>setMood('Okay')}>Okay</button>
-      <button className="bad" onClick={()=>setMood('Regret')}>Regret it</button></div>}
+    {view==='mood'&&last&&<div className='card'><h2>{last.type==='waste'?'You wasted '+mins(last.secs)+' min. Today: '+w+' min.':'Great! '+mins(last.secs)+' min focused. Today: '+f+' min.'}</h2>
+      <p className='sub'>How do you feel now?</p>
+      <button className='good' onClick={()=>setMood('Good')}>Good</button>
+      <button className='alt' onClick={()=>setMood('Okay')}>Okay</button>
+      <button className='bad' onClick={()=>setMood('Regret')}>Regret it</button></div>}
 
-    {view==='history'&&<div className="card"><h2>History</h2>
-      {hist.length===0&&<p className="sub">Nothing yet.</p>}
-      {hist.map(r=><div className="hrow" key={r.id}><span>{r.day} - {r.type}</span><span>{mins(r.secs)} min {r.mood?'('+r.mood+')':''}</span></div>)}
-      <button className="alt" onClick={()=>setView('home')}>Back</button></div>}
+    {view==='history'&&<div className='card'><h2>History</h2>
+      {hist.length===0&&<p className='sub'>Nothing yet.</p>}
+      {hist.map(r=><div className='hrow' key={r.id}><span>{r.day} - {r.type}</span><span>{mins(r.secs)} min {r.mood?'('+r.mood+')':''}</span></div>)}
+      <button className='alt' onClick={()=>setView('home')}>Back</button></div>}
 
-    {view==='set'&&<div className="card"><h2>Settings</h2>
-      <div className="lab">My goal</div><input value={draft.goal} onChange={e=>setDraft({...draft,goal:e.target.value})} placeholder="Example: finish my website"/>
-      <div className="lab">Daily wasted limit (minutes)</div><input type="number" min="1" value={draft.limit} onChange={e=>setDraft({...draft,limit:e.target.value})}/>
-      <div className="lab">Warn me every (minutes)</div><input type="number" min="1" value={draft.warn} onChange={e=>setDraft({...draft,warn:e.target.value})}/>
-      <div className="lab">Focus length (minutes)</div><input type="number" min="1" value={draft.focus} onChange={e=>setDraft({...draft,focus:e.target.value})}/>
-      <button className="good" onClick={saveSet}>Save</button>
-      <button className="alt" onClick={askPerm}>Enable notifications</button>
-      <button className="alt" onClick={exportData}>Export backup</button>
-      <label><button className="alt" onClick={e=>e.currentTarget.nextSibling.click()}>Import backup</button><input type="file" accept="application/json" style={{display:'none'}} onChange={importData}/></label>
-      {!askReset?<button className="bad" onClick={()=>setAskReset(true)}>Reset all data</button>
-        :<div><p className="msg">Delete everything for good?</p><button className="bad" onClick={doReset}>Yes, delete</button><button className="alt" onClick={()=>setAskReset(false)}>Cancel</button></div>}
-      <button className="alt" onClick={()=>setView('home')}>Back</button></div>}
+    {view==='set'&&<div className='card'><h2>Settings</h2>
+      <div className='lab'>My goal</div><input value={draft.goal} onChange={e=>setDraft({...draft,goal:e.target.value})} placeholder='Example: finish my website'/>
+      <div className='lab'>Daily wasted limit (minutes)</div><input type='number' min='1' value={draft.limit} onChange={e=>setDraft({...draft,limit:e.target.value})}/>
+      <div className='lab'>Warn me every (minutes)</div><input type='number' min='1' value={draft.warn} onChange={e=>setDraft({...draft,warn:e.target.value})}/>
+      <div className='lab'>Focus length (minutes)</div><input type='number' min='1' value={draft.focus} onChange={e=>setDraft({...draft,focus:e.target.value})}/>
+      <button className='good' onClick={saveSet}>Save</button>
+      <div className='note'>Notifications: {perm}. Background alerts: {swOk?'service worker on':'service worker off (needs https and sw.js)'}.</div>
+      <button className='alt' onClick={askPerm}>Enable notifications</button>
+      <button className='alt' onClick={()=>ping('Pause','This is a test notification.',{tag:'test'}).then(ok=>setMsg(ok?'Test sent.':'Could not send. Check permission.'))}>Send test notification</button>
+      <p className='msg'>{msg}</p>
+      <button className='alt' onClick={exportData}>Export backup</button>
+      <button className='alt' onClick={e=>e.currentTarget.nextSibling.click()}>Import backup</button><input type='file' accept='application/json' style={{display:'none'}} onChange={importData}/>
+      <button className='alt' onClick={async()=>setTests(await selfTest())}>Run self-test</button>
+      {tests&&<div className='card'>{tests.map((t,i)=><div key={i} className={t.ok?'pass':'fail'}>{t.ok?'PASS':'FAIL'} - {t.n}</div>)}</div>}
+      {!askReset?<button className='bad' onClick={()=>setAskReset(true)}>Reset all data</button>
+        :<div><p className='msg'>Delete everything for good?</p><button className='bad' onClick={doReset}>Yes, delete</button><button className='alt' onClick={()=>setAskReset(false)}>Cancel</button></div>}
+      <button className='alt' onClick={()=>setView('home')}>Back</button></div>}
   </div>);
 }
 ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
